@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Personal Finance Tracker</title>
+  <!-- Tailwind CSS for clean UI -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <!-- Chart.js for data visualization -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Manifest & Meta tags for Android PWA capabilities -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen flex justify-center">
+
+  <!-- Mobile Container Container -->
+  <div class="w-full max-w-md bg-slate-950 min-h-screen flex flex-col relative shadow-2xl pb-24">
+    
+    <!-- Top Header -->
+    <header class="p-6 border-b border-slate-800 flex justify-between items-center bg-slate-950/80 backdrop-blur sticky top-0 z-40">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">FinTrack</h1>
+        <p class="text-xs text-slate-400">Personal Dashboard</p>
+      </div>
+      <button onclick="clearAllData()" class="text-xs bg-slate-800 hover:bg-red-950 hover:text-red-400 transition text-slate-400 px-2.5 py-1.5 rounded-lg font-medium">
+        Reset
+      </button>
+    </header>
+
+    <!-- Main Content Area -->
+    <main id="dashboard-view" class="flex-1 p-5 space-y-6 overflow-y-auto hide-scrollbar">
+      
+      <!-- Balance Card -->
+      <div class="bg-gradient-to-br from-indigo-600 to-violet-700 p-6 rounded-2xl shadow-xl shadow-indigo-900/20">
+        <p class="text-sm text-indigo-100 font-medium">Total Balance</p>
+        <h2 id="total-balance" class="text-3xl font-extrabold mt-1 tracking-tight">$0.00</h2>
+        
+        <div class="grid grid-cols-2 gap-4 mt-6 pt-4 border-t border-indigo-500/30">
+          <div>
+            <p class="text-xs text-indigo-200 flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Income
+            </p>
+            <p id="total-income" class="text-lg font-bold text-white mt-0.5">$0.00</p>
+          </div>
+          <div>
+            <p class="text-xs text-indigo-200 flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-rose-400"></span> Expenses
+            </p>
+            <p id="total-expenses" class="text-lg font-bold text-white mt-0.5">$0.00</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analytics Chart Section -->
+      <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+        <h3 class="text-sm font-semibold text-slate-400 mb-3">Expense Breakdown</h3>
+        <div class="relative w-full h-48 flex justify-center items-center">
+          <canvas id="expenseChart"></canvas>
+          <div id="no-chart-data" class="absolute inset-0 flex items-center justify-center bg-slate-900/90 text-sm text-slate-500 hidden">
+            No expense data available
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Transactions -->
+      <div class="space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="text-sm font-semibold text-slate-400">Recent Activity</h3>
+        </div>
+        <div id="transaction-list" class="space-y-2.5">
+          <!-- Dynamic rendering -->
+        </div>
+      </div>
+    </main>
+
+    <!-- Add Transaction Modal/View Alternative -->
+    <main id="form-view" class="flex-1 p-5 space-y-5 hidden">
+      <h2 class="text-xl font-bold tracking-tight mb-4">Add Transaction</h2>
+      
+      <form id="tx-form" onsubmit="handleFormSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Description</label>
+          <input type="text" id="form-desc" required placeholder="e.g., Coffee, Office Rent" 
+            class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-indigo-500 transition">
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Amount ($)</label>
+            <input type="number" id="form-amount" step="0.01" required placeholder="0.00" 
+              class="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-indigo-500 transition">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Type</label>
+            <select id="form-type" onchange="updateCategories()"
+              class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-3 text-slate-100 focus:outline-none focus:border-indigo-500 transition">
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Category</label>
+          <select id="form-category" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-3 text-slate-100 focus:outline-none focus:border-indigo-500 transition">
+            <!-- Populated via JS -->
+          </select>
+        </div>
+
+        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3.5 rounded-xl mt-4 shadow-lg shadow-indigo-600/20 active:scale-[0.99] transition">
+          Save Transaction
+        </button>
+      </form>
+    </main>
+
+    <!-- Bottom Mobile Navigation Bar -->
+    <nav class="absolute bottom-0 inset-x-0 bg-slate-950 border-t border-slate-800 h-20 px-8 flex justify-around items-center z-50">
+      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex flex-col items-center gap-1 text-indigo-500 transition group">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2v-4zM14 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2v-4z" /></svg>
+        <span class="text-xs font-medium">Home</span>
+      </button>
+      <button onclick="switchTab('form')" id="nav-form" class="flex flex-col items-center gap-1 text-slate-500 transition group">
+        <div class="w-10 h-10 bg-slate-800 group-hover:bg-indigo-600 rounded-full flex items-center justify-center -mt-6 shadow-xl border border-slate-700 group-hover:border-indigo-500 transition text-white">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+        </div>
+        <span class="text-xs font-medium">Add</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- Client-Side State Controller Logic -->
+  <script>
+    // Local State Management 
+    let transactions = JSON.parse(localStorage.getItem('fintrack_data')) || [
+      { id: 1, desc: 'Project Payment', amount: 2500, type: 'income', category: 'Freelance', date: new Date() },
+      { id: 2, desc: 'Weekly Groceries', amount: 120, type: 'expense', category: 'Food', date: new Date() },
+      { id: 3, desc: 'Cloud Server Hosting', amount: 45, type: 'expense', category: 'Tech/Software', date: new Date() }
+    ];
+
+    const expenseCategories = ['Food', 'Tech/Software', 'Housing', 'Transport', 'Entertainment', 'Other'];
+    const incomeCategories = ['Freelance', 'Salary', 'Investments', 'Other'];
+    
+    let chartInstance = null;
+
+    function init() {
+      updateCategories();
+      updateDOM();
+      switchTab('dashboard');
+    }
+
+    function updateCategories() {
+      const type = document.getElementById('form-type').value;
+      const catSelect = document.getElementById('form-category');
+      const list = type === 'expense' ? expenseCategories : incomeCategories;
+      
+      catSelect.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function switchTab(tab) {
+      const dbView = document.getElementById('dashboard-view');
+      const formView = document.getElementById('form-view');
+      const navDb = document.getElementById('nav-dashboard');
+      const navForm = document.getElementById('nav-form');
+
+      if(tab === 'dashboard') {
+        dbView.classList.remove('hidden');
+        formView.classList.add('hidden');
+        navDb.className = "flex flex-col items-center gap-1 text-indigo-500 transition";
+        navForm.className = "flex flex-col items-center gap-1 text-slate-500 transition group";
+        renderChart(); // Refresh animations safely
+      } else {
+        dbView.classList.add('hidden');
+        formView.classList.remove('hidden');
+        navDb.className = "flex flex-col items-center gap-1 text-slate-500 transition";
+        navForm.className = "flex flex-col items-center gap-1 text-indigo-500 transition group";
+      }
+    }
+
+    function updateDOM() {
+      localStorage.setItem('fintrack_data', JSON.stringify(transactions));
+
+      // Compute balances
+      let incomeSum = 0;
+      let expenseSum = 0;
+      
+      transactions.forEach(t => {
+        if(t.type === 'income') incomeSum += Number(t.amount);
+        else expenseSum += Number(t.amount);
+      });
+
+      const totalBalance = incomeSum - expenseSum;
+
+      // Update Top Metrics UI
+      document.getElementById('total-balance').innerText = `$${totalBalance.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+      document.getElementById('total-income').innerText = `$${incomeSum.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+      document.getElementById('total-expenses').innerText = `$${expenseSum.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+
+      // Render Transaction Stream Component
+      const listElement = document.getElementById('transaction-list');
+      if (transactions.length === 0) {
+        listElement.innerHTML = `<div class="text-center py-6 text-sm text-slate-600">No recent entries found.</div>`;
+        return;
+      }
+
+      listElement.innerHTML = [...transactions].reverse().map(t => `
+        <div class="bg-slate-900 border border-slate-800/60 p-4 rounded-xl flex justify-between items-center transition active:bg-slate-800">
+          <div class="flex items-center gap-3">
+            <div class="w-2.5 h-2.5 rounded-full ${t.type === 'income' ? 'bg-emerald-500' : 'bg-rose-500'}"></div>
+            <div>
+              <p class="text-sm font-semibold text-slate-200">${t.desc}</p>
+              <p class="text-xs text-slate-500 font-medium mt-0.5">${t.category}</p>
+            </div>
+          </div>
+          <p class="text-sm font-bold ${t.type === 'income' ? 'text-emerald-400' : 'text-slate-300'}">
+            ${t.type === 'income' ? '+' : '-'}$${Number(t.amount).toFixed(2)}
+          </p>
+        </div>
+      `).join('');
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('expenseChart').getContext('2d');
+      
+      // Aggregate data sets
+      const categoryTotals = {};
+      expenseCategories.forEach(c => categoryTotals[c] = 0);
+      
+      let hasExpenses = false;
+      transactions.filter(t => t.type === 'expense').forEach(t => {
+        if(categoryTotals[t.category] !== undefined) {
+          categoryTotals[t.category] += Number(t.amount);
+          hasExpenses = true;
+        }
+      });
+
+      const chartPlaceholder = document.getElementById('no-chart-data');
+      if(!hasExpenses) {
+        chartPlaceholder.classList.remove('hidden');
+        if(chartInstance) chartInstance.destroy();
+        return;
+      } else {
+        chartPlaceholder.classList.add('hidden');
+      }
+
+      const dataValues = Object.values(categoryTotals);
+
+      if(chartInstance) {
+        chartInstance.destroy();
+      }
+
+      chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(categoryTotals),
+          datasets: [{
+            data: dataValues,
+            backgroundColor: ['#f43f5e', '#6366f1', '#eab308', '#06b6d4', '#a855f7', '#64748b'],
+            borderWidth: 0,
+            hoverOffset: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: { color: '#94a3b8', font: { size: 11, weight: '500' }, boxWidth: 12 }
+            }
+          },
+          cutout: '72%'
+        }
+      });
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      
+      const desc = document.getElementById('form-desc').value.trim();
+      const amount = parseFloat(document.getElementById('form-amount').value);
+      const type = document.getElementById('form-type').value;
+      const category = document.getElementById('form-category').value;
+
+      if(!desc || isNaN(amount) || amount <= 0) return;
+
+      const newTx = {
+        id: Date.now(),
+        desc,
+        amount,
+        type,
+        category,
+        date: new Date()
+      };
+
+      transactions.push(newTx);
+      updateDOM();
+      
+      // Reset form setup
+      document.getElementById('tx-form').reset();
+      updateCategories();
+      switchTab('dashboard');
+    }
+
+    function clearAllData() {
+      if(confirm('Are you sure you want to clear your financial history?')) {
+        transactions = [];
+        updateDOM();
+        renderChart();
+      }
+    }
+
+    // Initialize application runtime
+    window.onload = init;
+  </script>
+</body>
+</html>
